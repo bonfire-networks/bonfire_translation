@@ -137,7 +137,7 @@ defmodule Bonfire.Translation.LibreTranslate do
       _refused -> false
     end
   rescue
-    e ->
+    _e ->
       false
   end
 
