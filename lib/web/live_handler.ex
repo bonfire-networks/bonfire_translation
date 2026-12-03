@@ -17,10 +17,13 @@ defmodule Bonfire.Translation.LiveHandler do
     source_lang = params["source_lang"]
     user = current_user(socket)
 
-    with {:ok, object} <-
-           Bonfire.Social.Objects.read(object_id, current_user: user),
+    with objects when not is_nil(objects) <- maybe_module(Bonfire.Social.Objects),
+         post_contents when not is_nil(post_contents) <-
+           maybe_module(Bonfire.Social.PostContents),
+         {:ok, object} <-
+           objects.read(object_id, current_user: user),
          {:ok, translations} <-
-           Bonfire.Social.PostContents.translate(object, target_lang,
+           post_contents.translate(object, target_lang,
              source_lang: source_lang,
              current_user: user
            ) do
