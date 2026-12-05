@@ -1,5 +1,6 @@
 defmodule Bonfire.Translation do
-  @moduledoc "./README.md" |> File.stream!() |> Enum.drop(1) |> Enum.join()
+  # the README comes first in the module's doc, then the notes on how this module works (`@moduledoc` below)
+  @readme "./README.md" |> File.stream!() |> Enum.drop(1) |> Enum.join()
 
   use Bonfire.Common.Config
   use Bonfire.Common.Localise
@@ -12,30 +13,32 @@ defmodule Bonfire.Translation do
     description: l("An extension that provides translation capabilities using various adapters.")
   )
 
-  @moduledoc """
-  Translation context module that routes to appropriate adapters with caching.
+  @moduledoc @readme <>
+               """
 
-  This module:
-  - Routes translation requests to the appropriate adapter based on language pair support
-  - Caches language detection and translation results
-  - Falls back to next adapter on failure (max 2 attempts)
-  - Normalizes language codes to lowercase ISO 639-1
+               Translation context module that routes to appropriate adapters with caching.
 
-  ## Configuration
+               This module:
+               - Routes translation requests to the appropriate adapter based on language pair support
+               - Caches language detection and translation results
+               - Falls back to next adapter on failure (max 2 attempts)
+               - Normalizes language codes to lowercase ISO 639-1
 
-      config :bonfire_translation, Bonfire.Translation,
-        default_target_language: "en",
-        cache_ttl_days: 7
+               ## Configuration
 
-      # Per-adapter priority (lower = higher priority, default 0)
-      config :bonfire_translation, Bonfire.Translation.LibreTranslate,
-        base_url: "https://libretranslate.example.com",
-        priority: 1
+                   config :bonfire_translation, Bonfire.Translation,
+                     default_target_language: "en",
+                     cache_ttl_days: 7
 
-      config :bonfire_translation, Bonfire.Translation.DeepL,
-        api_key: "...",
-        priority: 2
-  """
+                   # Per-adapter priority (lower = higher priority, default 0)
+                   config :bonfire_translation, Bonfire.Translation.LibreTranslate,
+                     base_url: "https://libretranslate.example.com",
+                     priority: 1
+
+                   config :bonfire_translation, Bonfire.Translation.DeepL,
+                     api_key: "...",
+                     priority: 2
+               """
 
   use Bonfire.Common.Utils
   alias Bonfire.Common.Cache
