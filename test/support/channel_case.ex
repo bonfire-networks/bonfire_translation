@@ -17,8 +17,6 @@ defmodule Bonfire.Translation.ChannelCase do
 
   use ExUnit.CaseTemplate
 
-  import Bonfire.Translation
-
   using do
     quote do
       # Import conveniences for testing with channels

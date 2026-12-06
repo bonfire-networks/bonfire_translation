@@ -78,15 +78,11 @@ defmodule Bonfire.Translation.TestAdapter do
 
   @impl true
   def supports_pair?(source_lang, target_lang, opts) do
-    case supported_languages(opts) do
-      {:ok, languages} ->
-        Enum.any?(languages, fn lang ->
-          lang.code == source_lang and target_lang in lang.targets
-        end)
+    {:ok, languages} = supported_languages(opts)
 
-      _ ->
-        false
-    end
+    Enum.any?(languages, fn lang ->
+      lang.code == source_lang and target_lang in lang.targets
+    end)
   end
 
   @impl true

@@ -36,8 +36,6 @@ defmodule Bonfire.Translation.ConnCase do
   end
 
   setup tags do
-    import Bonfire.Translation
-
     Bonfire.Common.Test.Interactive.setup_test_repo(tags)
 
     {:ok, []}

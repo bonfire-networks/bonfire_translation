@@ -15,7 +15,6 @@ defmodule Bonfire.Translation.DataCase do
   """
 
   use ExUnit.CaseTemplate
-  import Bonfire.Translation
 
   using do
     quote do
