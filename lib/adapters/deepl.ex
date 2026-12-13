@@ -12,13 +12,6 @@ defmodule Bonfire.Translation.DeepL do
 
   use Bonfire.Common.Utils
   alias Bonfire.Common.Settings
-  import Bonfire.UI.Common.Modularity.DeclareHelpers
-
-  declare_settings(:input, l("DeepL API Key"),
-    keys: [Bonfire.Translation.DeepL, :api_key],
-    description: l("Enter your API key for DeepL, if using DeepL as a translation service")
-    # scope: :user
-  )
 
   @impl true
   def translation_adapter, do: __MODULE__
@@ -169,7 +162,22 @@ defmodule Bonfire.Translation.DeepL do
   end
 
   defp maybe_configure(opts) do
-    if api_key = Settings.get([__MODULE__, :api_key], [], opts) do
+    # no `[]` default as before: a secret read gives a `Secret` or the default, and only `nil` reveals to nothing
+    if api_key =
+         Settings.declare_and_get(
+           [
+             name: l("DeepL API Key"),
+             description:
+               l("Enter your API key for DeepL, if using DeepL as a translation service"),
+             scopes: [:user, :instance],
+             type: :string
+           ],
+           [Bonfire.Translation.DeepL, :api_key],
+           nil,
+           type: :secret,
+           current_user: current_user(opts)
+         )
+         |> Bonfire.Common.Secret.reveal() do
       Deepl.set_api_key(api_key)
     end
   end

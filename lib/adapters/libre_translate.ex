@@ -13,12 +13,13 @@ defmodule Bonfire.Translation.LibreTranslate do
 
   use Bonfire.Common.Utils
   alias Bonfire.Common.Settings
-  import Bonfire.UI.Common.Modularity.DeclareHelpers
 
-  declare_settings(:input, l("LibreTranslate API Key"),
-    keys: [Bonfire.Translation.LibreTranslate, :api_key],
-    description: l("Enter your API key for LibreTranslate, if required")
-    # scope: :user
+  # read with the rest of the adapter's settings, as one map (`server_opts/1`, `Bonfire.Translation.any_adapter_configured?/1`), which declares nothing, so declared here
+  Settings.declare_key([Bonfire.Translation.LibreTranslate, :base_url],
+    name: l("LibreTranslate URL"),
+    description: l("Enter the URL for the LibreTranslate service you are using"),
+    scopes: [:user, :instance],
+    type: :url
   )
 
   @impl true
@@ -157,9 +158,25 @@ defmodule Bonfire.Translation.LibreTranslate do
   defp server_opts(opts) do
     config = Settings.get(__MODULE__, [], opts)
 
+    # a secret, so not taken from the map (which holds it encrypted)
+    api_key =
+      Settings.declare_and_get(
+        [
+          name: l("LibreTranslate API Key"),
+          description: l("Enter your API key for LibreTranslate, if required"),
+          scopes: [:user, :instance],
+          type: :string
+        ],
+        [Bonfire.Translation.LibreTranslate, :api_key],
+        nil,
+        type: :secret,
+        current_user: current_user(opts)
+      )
+      |> Bonfire.Common.Secret.reveal()
+
     with :ok <- check_users_server(config[:base_url], Config.get([__MODULE__], [])[:base_url]) do
       {:ok,
-       [base_url: config[:base_url], api_key: config[:api_key]]
+       [base_url: config[:base_url], api_key: api_key]
        |> Enum.reject(fn {_, value} -> is_nil(value) end)}
     end
   end

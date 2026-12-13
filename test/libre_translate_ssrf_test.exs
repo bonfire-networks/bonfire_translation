@@ -67,11 +67,14 @@ defmodule Bonfire.Translation.LibreTranslateSSRFTest do
     |> visit("/settings/user/bonfire_translation")
     # the settings sections load asynchronously
     |> wait_async()
-    |> within("form[data-scope='Elixir.Bonfire.Translation.LibreTranslate.base_url']", fn form ->
-      form
-      |> fill_in("LibreTranslate URL", with: url)
-      |> submit()
-    end)
+    |> within(
+      "form[data-scope='#{Bonfire.UI.Common.DeclaredSettingLive.dom_id([:bonfire_translation, Bonfire.Translation.LibreTranslate, :base_url])}']",
+      fn form ->
+        form
+        |> fill_in("LibreTranslate URL", with: url)
+        |> submit()
+      end
+    )
 
     user = Bonfire.Me.Users.get_current(user.id)
 
