@@ -6,6 +6,8 @@ defmodule Bonfire.Translation.DeepL do
 
       config :bonfire_translation, Bonfire.Translation.DeepL,
         api_key: "your-api-key"
+
+  The key (the user's, else the instance's) goes with each request rather than through the `deepl` library, which only reads one global key (`Application.get_env(:deepl, :api_key)`), so setting a user's key there let others' translations use it.
   """
 
   @behaviour Bonfire.Translation.Behaviour
@@ -23,8 +25,6 @@ defmodule Bonfire.Translation.DeepL do
 
   @impl true
   def translate(text, source_lang, target_lang, opts) do
-    maybe_configure(opts)
-
     opts =
       opts
       |> normalize_opts()
@@ -37,8 +37,6 @@ defmodule Bonfire.Translation.DeepL do
 
   @impl true
   def translate_batch(texts, source_lang, target_lang, opts) do
-    maybe_configure(opts)
-
     opts =
       opts
       |> normalize_opts()
@@ -55,7 +53,7 @@ defmodule Bonfire.Translation.DeepL do
   end
 
   defp do_translate(text, target_lang, opts) do
-    case Deepl.Translator.translate(text, target_lang, opts) do
+    case post_translate(text, target_lang, opts) do
       {:ok, %{"translations" => [%{"text" => translated} | _]}} ->
         {:ok, translated}
 
@@ -69,9 +67,7 @@ defmodule Bonfire.Translation.DeepL do
 
   @impl true
   def detect_language(text, opts) do
-    maybe_configure(opts)
-
-    case Deepl.Translator.translate(text, "EN") do
+    case post_translate(text, "EN", opts) do
       {:ok, %{"translations" => [%{"detected_source_language" => lang} | _]}} ->
         {:ok, %{language: normalize_lang_code(lang), confidence: 1.0}}
 
@@ -82,9 +78,7 @@ defmodule Bonfire.Translation.DeepL do
 
   @impl true
   def supported_languages(opts) do
-    maybe_configure(opts)
-
-    case Deepl.Language.get_languages() do
+    case request(:get, "/v2/languages?type=source", "", opts) do
       {:ok, languages} ->
         # DeepL returns flat list, all languages can translate to all others
         codes =
@@ -161,10 +155,77 @@ defmodule Bonfire.Translation.DeepL do
     Keyword.put(opts, :source_lang, normalize_lang_code_for_api(source_lang))
   end
 
-  defp maybe_configure(opts) do
+  # the request fields DeepL's translate takes (as `Deepl.Translator.TranslateRequest` lists them), so other opts (`current_user:`, …) stay out of the body
+  @translate_fields [
+    :source_lang,
+    :context,
+    :show_billed_characters,
+    :split_sentences,
+    :preserve_formatting,
+    :formality,
+    :model_type,
+    :glossary_id,
+    :tag_handling,
+    :outline_detection,
+    :non_splitting_tags,
+    :splitting_tags,
+    :ignore_tags
+  ]
+
+  defp post_translate(text, target_lang, opts) do
+    body =
+      opts
+      |> Keyword.take(@translate_fields)
+      |> Map.new()
+      |> Map.put(:text, List.wrap(text))
+      |> Map.put(:target_lang, target_lang)
+      |> Map.reject(fn {_key, val} -> is_nil(val) or val == [] end)
+      |> Jason.encode!()
+
+    request(:post, "/v2/translate", body, opts)
+  end
+
+  defp request(method, path, body, opts) do
+    with {:ok, api_key} <- api_key(opts),
+         {:ok, %{status: status, body: response}} <-
+           Bonfire.Common.HTTP.request(method, api_base_url(api_key) <> path, body, [
+             {"accept", "application/json"},
+             {"content-type", "application/json"},
+             {"authorization", "DeepL-Auth-Key " <> api_key}
+           ]) do
+      response(status, response)
+    end
+  end
+
+  # as `Deepl.base_url!/0`: free-plan keys end in ":fx"
+  defp api_base_url(api_key) do
+    if String.ends_with?(api_key, ":fx"),
+      do: "https://api-free.deepl.com",
+      else: "https://api.deepl.com"
+  end
+
+  # as `Deepl.HTTPHelper.response/2`
+  defp response(200, body), do: decode(body)
+
+  defp response(status, body) when status in 400..599 do
+    message =
+      case decode(body) do
+        {:ok, %{"message" => message}} -> message
+        _ -> inspect(body)
+      end
+
+    {:error, "[#{status}] " <> message}
+  end
+
+  defp response(status, _body), do: {:error, "Unexpected response status: #{status}"}
+
+  defp decode(body) when is_binary(body), do: Jason.decode(body)
+  defp decode(body) when is_map(body) or is_list(body), do: {:ok, body}
+
+  # the user's key, else the instance's (`get_secret/4`), read for this request only
+  defp api_key(opts) do
     # no `[]` default as before: a secret read gives a `Secret` or the default, and only `nil` reveals to nothing
-    if api_key =
-         Settings.declare_and_get(
+    case Settings.declare_and_get(
            [
              name: l("DeepL API Key"),
              description:
@@ -178,7 +239,8 @@ defmodule Bonfire.Translation.DeepL do
            current_user: current_user(opts)
          )
          |> Bonfire.Common.Secret.reveal() do
-      Deepl.set_api_key(api_key)
+      api_key when is_binary(api_key) and api_key != "" -> {:ok, api_key}
+      _ -> {:error, :no_api_key}
     end
   end
 end
