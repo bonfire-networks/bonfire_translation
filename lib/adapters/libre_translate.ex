@@ -14,8 +14,18 @@ defmodule Bonfire.Translation.LibreTranslate do
   use Bonfire.Common.Utils
   alias Bonfire.Common.Settings
 
+  # this feature's page in the settings: each feature has its own, declared by the extension that owns it
+  Settings.declare_settings_category(:translation,
+    name: l("Translation"),
+    description: l("Keys and addresses of the services that translate posts."),
+    parent: :features,
+    order: 6
+  )
+
   # read with the rest of the adapter's settings, as one map (`server_opts/1`, `Bonfire.Translation.any_adapter_configured?/1`), which declares nothing, so declared here
   Settings.declare_key([Bonfire.Translation.LibreTranslate, :base_url],
+    category: :translation,
+    order: 2,
     name: l("LibreTranslate URL"),
     description: l("Enter the URL for the LibreTranslate service you are using"),
     scopes: [:user, :instance],
@@ -162,6 +172,8 @@ defmodule Bonfire.Translation.LibreTranslate do
     api_key =
       Settings.declare_and_get(
         [
+          category: :translation,
+          order: 3,
           name: l("LibreTranslate API Key"),
           description: l("Enter your API key for LibreTranslate, if required"),
           scopes: [:user, :instance],

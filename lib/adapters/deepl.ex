@@ -227,6 +227,8 @@ defmodule Bonfire.Translation.DeepL do
     # no `[]` default as before: a secret read gives a `Secret` or the default, and only `nil` reveals to nothing
     case Settings.declare_and_get(
            [
+             category: :translation,
+             order: 1,
              name: l("DeepL API Key"),
              description:
                l("Enter your API key for DeepL, if using DeepL as a translation service"),
